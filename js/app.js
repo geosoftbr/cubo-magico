@@ -108,10 +108,12 @@
         onclick: () => {
           if (confirm('Começar um novo jogo? As cores marcadas serão apagadas.')) { newGame(); go('#/jogo'); }
         },
-      }, 'Novo jogo'));
+      }, 'Resolva o Cubo'));
     } else {
-      actions.append(h('button', { class: 'btn primary block', onclick: () => { newGame(); go('#/jogo'); } }, 'Novo jogo'));
+      actions.append(h('button', { class: 'btn primary block', onclick: () => { newGame(); go('#/jogo'); } }, 'Resolva o Cubo'));
     }
+    actions.append(h('button', { class: 'btn block', onclick: () => go('#/virtual') },
+      vstate && !vstate.solved && vstate.history.length ? 'Continuar o cubo virtual' : 'Resolva o cubo sem um Cubo'));
     actions.append(h('button', { class: 'btn ghost block', onclick: () => go('#/regras') }, 'Conhecer as regras do cubo mágico'));
 
     app.replaceChildren(h('div', { class: 'home fade-in' },
@@ -278,7 +280,7 @@
     }
 
     app.replaceChildren(h('div', { class: 'game fade-in' },
-      topbar(`Novo jogo · ${stepNumber()}`, '#/'),
+      topbar(`Resolva o Cubo · ${stepNumber()}`, '#/'),
       progress, instr,
       h('div', { class: 'stage' }, cube.el),
       ...body));
@@ -395,10 +397,10 @@
     B: { x: -22, y: -152, label: 'Vista por trás' },
   };
 
-  function describeMove(m) {
+  function describeMove(m, centers = state.faces.map((f) => f[4])) {
     const t = MOVE_TEXT[m[0]];
     const face = Solver.FACE_ID[m[0]];
-    const color = COLORS[state.faces[face][4]].toLowerCase();
+    const color = COLORS[centers[face]].toLowerCase();
     const prime = m.endsWith("'");
     const twice = m.endsWith('2');
     return {
@@ -605,11 +607,280 @@
     update();
   }
 
+  /* ---------- Cubo virtual (jogar sem um cubo de verdade) ---------- */
+  const VSTORE = 'cubo-magico:virtual';
+  const SOLVED_SCHEME = ['G', 'O', 'B', 'R', 'W', 'Y']; // frente verde, topo branco
+  const solvedState = () => SOLVED_SCHEME.flatMap((c) => Array(9).fill(c));
+  const toFaces = (s) => [0, 1, 2, 3, 4, 5].map((f) => s.slice(f * 9, f * 9 + 9));
+  const isSolved = (s) => [0, 1, 2, 3, 4, 5].every((f) => s.slice(f * 9, f * 9 + 9).every((c) => c === s[f * 9 + 4]));
+  const PAD = ['U', "U'", 'D', "D'", 'L', "L'", 'R', "R'", 'F', "F'", 'B', "B'"];
+  const KEY_FACES = { u: 'U', d: 'D', l: 'L', r: 'R', f: 'F', b: 'B' };
+
+  let vstate = loadV();
+  function loadV() {
+    try {
+      const v = JSON.parse(localStorage.getItem(VSTORE));
+      if (v && Array.isArray(v.cur) && v.cur.length === 54) return v;
+    } catch (e) { /* ignora */ }
+    return null;
+  }
+  function saveV() {
+    try { localStorage.setItem(VSTORE, JSON.stringify(vstate)); } catch (e) { /* sem armazenamento */ }
+  }
+  function randomScramble(n = 25) {
+    const out = [];
+    let last = '';
+    while (out.length < n) {
+      const f = 'UDFBLR'[Math.floor(Math.random() * 6)];
+      if (f === last) continue;
+      last = f;
+      out.push(f + ['', "'", '2'][Math.floor(Math.random() * 3)]);
+    }
+    return out;
+  }
+  const fmtTime = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  function renderVirtual() {
+    const centers = SOLVED_SCHEME;
+    const cube = Cube.createAnimatedCube();
+    let view = { ...VIEWS.default };
+    let queue = [];
+    let busy = false;
+    let scrambling = false;
+    let plan = null;
+
+    const fresh = !vstate || vstate.solved || !vstate.scrambled;
+    if (fresh) {
+      vstate = { cur: solvedState(), history: [], moves: 0, startedAt: null, elapsed: 0, help: vstate ? vstate.help : false, scrambled: false, solved: false };
+    }
+    cube.paint(vstate.cur);
+    cube.camera(view);
+
+    /* --- elementos --- */
+    const stats = h('div', { class: 'vstats' });
+    const helpBox = h('div', { class: 'instr vhelp' });
+    const solvedBox = h('div', { class: 'instr vsolved' });
+    const pad = h('div', { class: 'pad' });
+    const padBtns = {};
+    PAD.forEach((m) => {
+      const t = MOVE_TEXT[m[0]];
+      const prime = m.endsWith("'");
+      const btn = h('button', {
+        class: 'padbtn',
+        style: `--sw: var(--c-${centers[Solver.FACE_ID[m[0]]]})`,
+        'aria-label': `${m}: ${describeMove(m, centers).what}, ${prime ? t[3] : t[1]}`,
+        onclick: () => play(m),
+      }, h('b', {}, m), h('span', {}, prime ? t[4] : t[2]));
+      padBtns[m] = btn;
+      pad.append(btn);
+    });
+    const undoBtn = h('button', { class: 'btn small', onclick: () => undo() }, '↶ Desfazer');
+    const helpBtn = h('button', { class: 'btn small', onclick: () => { vstate.help = !vstate.help; saveV(); update(); } });
+    const newBtn = h('button', {
+      class: 'btn small',
+      onclick: () => {
+        if (vstate.history.length && !vstate.solved && !confirm('Embaralhar um cubo novo? O progresso deste será perdido.')) return;
+        startScramble();
+      },
+    }, 'Embaralhar');
+    const resetView = h('button', { class: 'btn small ghost', hidden: true, onclick: () => { view = { ...VIEWS.default }; cube.camera(view); resetView.hidden = true; } }, '⟲ Centralizar vista');
+
+    /* --- arrastar para girar a vista --- */
+    const stage = h('div', { class: 'stage', style: 'touch-action:none; cursor:grab' }, cube.el);
+    let drag = null;
+    stage.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, view: { ...view } };
+      stage.setPointerCapture(e.pointerId);
+      cube.el.style.transition = 'none';
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (Math.hypot(dx, dy) < 4) return;
+      view = { x: Math.max(-89, Math.min(89, drag.view.x - dy * 0.5)), y: drag.view.y + dx * 0.5 };
+      cube.camera(view);
+      resetView.hidden = false;
+    });
+    const endDrag = () => { drag = null; cube.el.style.transition = ''; };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+
+    /* --- movimentos --- */
+    function play(m, record = true) {
+      if (scrambling || vstate.solved) return;
+      queue.push({ m, record });
+      pump();
+    }
+    function pump() {
+      if (busy || !queue.length) return;
+      const { m, record } = queue.shift();
+      busy = true;
+      const game = vstate;
+      cube.turn(m, () => {
+        if (vstate !== game) { // embaralhou de novo no meio do giro
+          busy = false;
+          cube.paint(vstate.cur);
+          return pump();
+        }
+        vstate.cur = Solver.apply(vstate.cur, m);
+        cube.paint(vstate.cur);
+        if (record !== 'scramble') {
+          trackPlan(m);
+          if (record) vstate.history.push(m);
+          vstate.moves++;
+          if (!vstate.startedAt) vstate.startedAt = Date.now();
+          if (isSolved(vstate.cur)) {
+            vstate.solved = true;
+            vstate.elapsed = Date.now() - vstate.startedAt;
+            queue = [];
+          }
+          saveV();
+          update();
+        }
+        busy = false;
+        if (scrambling && !queue.length) finishScramble();
+        pump();
+      }, scrambling ? 110 : 260);
+    }
+    function undo() {
+      if (scrambling || vstate.solved || !vstate.history.length) return;
+      const m = vstate.history.pop();
+      play(Solver.inverse(m), false);
+    }
+    function startScramble() {
+      vstate = { cur: solvedState(), history: [], moves: 0, startedAt: null, elapsed: 0, help: vstate.help, scrambled: false, solved: false };
+      cube.paint(vstate.cur);
+      queue = [];
+      plan = null;
+      scrambling = true;
+      update();
+      randomScramble().forEach((m) => queue.push({ m, record: 'scramble' }));
+      setTimeout(pump, 400);
+    }
+    function finishScramble() {
+      scrambling = false;
+      vstate.scrambled = true;
+      saveV();
+      update();
+    }
+
+    /* --- dica ---
+     * A ajuda segue um plano fixo (a solução calculada uma vez). Recalcular a cada
+     * movimento faria a dica ficar indo e voltando no meio de um algoritmo.
+     * Se o usuário fizer um movimento fora do plano, o plano é refeito a partir dali. */
+    function ensurePlan() {
+      if (plan) return plan;
+      try {
+        const steps = Solver.solve(toFaces(vstate.cur));
+        const flat = [];
+        steps.forEach((st) => st.moves.forEach((m) => flat.push({ step: st, m })));
+        plan = { flat, pos: 0 };
+      } catch (e) {
+        plan = { flat: [], pos: 0, error: true };
+      }
+      return plan;
+    }
+    function trackPlan(done) {
+      if (!plan) return;
+      const exp = plan.flat[plan.pos];
+      if (!exp || exp.m[0] !== done[0]) { plan = null; return; }
+      // O que falta da jogada esperada depois do que foi feito (ex.: esperado R2, feito R → falta R).
+      const rest = Solver.simplify([Solver.inverse(done), exp.m]);
+      if (!rest.length) plan.pos++;
+      else plan.flat[plan.pos] = { step: exp.step, m: rest[0] };
+    }
+    function nextHint() {
+      const p = ensurePlan();
+      const cur = p.flat[p.pos];
+      return cur ? { step: cur.step, move: cur.m } : null;
+    }
+
+    function update() {
+      const elapsed = vstate.solved ? vstate.elapsed : vstate.startedAt ? Date.now() - vstate.startedAt : 0;
+      stats.textContent = scrambling ? 'Embaralhando…' : `Movimentos: ${vstate.moves} · Tempo: ${fmtTime(elapsed)}`;
+      undoBtn.disabled = scrambling || vstate.solved || !vstate.history.length;
+      newBtn.disabled = scrambling;
+      helpBtn.disabled = scrambling || vstate.solved;
+      helpBtn.textContent = '💡 Ajuda';
+      helpBtn.setAttribute('aria-pressed', String(!!vstate.help));
+      helpBtn.classList.toggle('on', !!vstate.help);
+      pad.classList.toggle('disabled', scrambling || vstate.solved);
+      Object.values(padBtns).forEach((b) => { b.classList.remove('hint'); delete b.dataset.times; });
+
+      solvedBox.hidden = !vstate.solved;
+      if (vstate.solved) {
+        solvedBox.replaceChildren(
+          h('h3', {}, h('span', { class: 'turn' }, '🏆'), 'Você resolveu o cubo!'),
+          h('p', {}, `${vstate.moves} movimentos em ${fmtTime(vstate.elapsed)}.`),
+          h('button', { class: 'btn primary block', style: 'margin-top:12px', onclick: () => startScramble() }, 'Jogar de novo'));
+      }
+
+      helpBox.hidden = !vstate.help || scrambling || vstate.solved;
+      if (!helpBox.hidden) {
+        const hint = nextHint();
+        if (!hint) {
+          helpBox.replaceChildren(h('p', {}, 'Não encontrei uma dica agora.'));
+        } else {
+          const { step, move } = hint;
+          const d = describeMove(move, centers);
+          const base = move.endsWith('2') ? move[0] : move;
+          const btn = padBtns[base];
+          btn.classList.add('hint');
+          if (move.endsWith('2')) btn.dataset.times = '2×';
+          helpBox.replaceChildren(
+            h('div', { class: 'stage-name' }, `Etapa ${step.stage + 1} de ${Solver.STAGES.length} · ${Solver.STAGES[step.stage]}`),
+            h('h3', {}, step.title),
+            h('p', {}, step.text),
+            h('div', { class: 'move-card' },
+              h('div', { class: 'big' }, move),
+              h('div', {}, h('div', { class: 'what' }, d.what), h('div', { class: 'how' }, d.how)),
+              h('div', { class: 'arrow', 'aria-hidden': 'true' }, d.arrow)));
+        }
+      }
+    }
+
+    const root = h('div', { class: 'virtual fade-in' },
+      topbar('Cubo virtual', '#/'),
+      stats,
+      h('div', { class: 'vstage' }, stage),
+      h('p', { class: 'view-label' }, 'Arraste para girar a vista. Toque nos botões para girar as camadas.'),
+      h('div', { style: 'text-align:center' }, resetView),
+      solvedBox,
+      helpBox,
+      pad,
+      h('div', { class: 'row vactions' }, undoBtn, helpBtn, newBtn),
+      h('p', { class: 'hint keys' }, 'No teclado: U D L R F B (com Shift = sentido contrário) e Ctrl+Z para desfazer.'));
+
+    const onKey = (e) => {
+      if (!document.body.contains(root)) return window.removeEventListener('keydown', onKey);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const f = KEY_FACES[e.key.toLowerCase()];
+      if (f) { e.preventDefault(); play(e.shiftKey ? f + "'" : f); }
+    };
+    window.addEventListener('keydown', onKey);
+    const timer = setInterval(() => {
+      if (!document.body.contains(root)) return clearInterval(timer);
+      if (vstate.startedAt && !vstate.solved && !scrambling) {
+        stats.textContent = `Movimentos: ${vstate.moves} · Tempo: ${fmtTime(Date.now() - vstate.startedAt)}`;
+      }
+    }, 1000);
+
+    app.replaceChildren(root);
+    update();
+    if (fresh) startScramble();
+  }
+
   /* ---------- Roteamento ---------- */
   function route() {
     const r = location.hash.replace(/^#\/?/, '');
     if (r === 'regras') renderRules();
     else if (r === 'solucao') renderGuide();
+    else if (r === 'virtual') renderVirtual();
     else if (r === 'jogo') renderGame();
     else renderHome();
   }

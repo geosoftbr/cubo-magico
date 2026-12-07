@@ -410,3 +410,60 @@ kbd {
 .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
 .bar i { display: block; height: 100%; background: var(--ok); transition: width .3s ease; }
 [hidden] { display: none !important; }
+
+/* ---------- Cubo virtual ---------- */
+.virtual { --cube: 128px; }
+.virtual .stage { height: 220px; margin: 0; }
+.vstats { text-align: center; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; margin: -4px 0 0; }
+.vsolved, .vhelp { margin: 8px 0 12px; }
+.vhelp h3 { margin-bottom: 2px; }
+.vhelp .move-card { margin: 10px 0 0; background: var(--bg); }
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.pad.disabled { opacity: .45; pointer-events: none; }
+.padbtn {
+  appearance: none;
+  position: relative;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--sw);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 6px;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform .08s ease, background .15s ease;
+}
+.padbtn:active { transform: scale(.95); }
+.padbtn b { font: 700 17px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.padbtn span { font-size: 18px; color: var(--muted); }
+.padbtn.hint {
+  border-color: var(--accent);
+  border-left-color: var(--sw);
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.padbtn[data-times]::after {
+  content: attr(data-times);
+  position: absolute;
+  top: -8px; right: -6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 99px;
+}
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(255, 213, 0, .35); } }
+.vactions .btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.keys { margin-top: 12px; }
+@media (hover: none) { .keys { display: none; } }
