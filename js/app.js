@@ -888,7 +888,9 @@
   route();
 
   /* ---------- PWA ---------- */
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // No app iOS (Capacitor) os arquivos já vêm no aparelho: não precisa de service worker.
+  const isNativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !isNativeApp) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 })();

@@ -43,3 +43,23 @@ node tests/solver.test.js 300
 
 Embaralha cubos aleatórios, resolve e confere o resultado; também verifica que cubos
 impossíveis (meio invertido, canto torcido) são detectados.
+
+## App iOS
+
+O app iOS usa o [Capacitor](https://capacitorjs.com) para empacotar o mesmo código web num app nativo
+(pasta `ios/`). Requer Xcode e Node 22 ou mais novo.
+
+```bash
+npm install
+npm run ios:sync   # copia os arquivos web para www/ e para o projeto iOS
+npm run ios:open   # abre o projeto no Xcode
+```
+
+No Xcode, escolha um simulador ou o seu iPhone e clique em ▶︎. Para instalar no iPhone, selecione
+o seu time em *Signing & Capabilities* (uma conta Apple gratuita basta para testar no próprio aparelho;
+para publicar na App Store é preciso o Apple Developer Program).
+
+- Identificador do app: `com.geosoftbr.cubomagico` (em `capacitor.config.json`).
+- Ícone e tela de abertura: `python3 scripts/make-icons.py`.
+- Se o Xcode reclamar de "resource fork, Finder information, or similar detritus" ao assinar,
+  rode `xattr -cr ios/App/App` (acontece com pastas sincronizadas pelo iCloud).

@@ -1,0 +1,19 @@
+{
+  "name": "cubo-magico",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Registre as cores do cubo mágico, resolva-o passo a passo ou jogue com um cubo virtual.",
+  "scripts": {
+    "build": "node scripts/build-www.js",
+    "ios:sync": "npm run build && npx cap sync ios",
+    "ios:open": "npx cap open ios",
+    "test": "node tests/solver.test.js 300"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

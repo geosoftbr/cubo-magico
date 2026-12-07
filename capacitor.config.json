@@ -1,0 +1,11 @@
+{
+  "appId": "com.geosoftbr.cubomagico",
+  "appName": "Cubo Mágico",
+  "webDir": "www",
+  "backgroundColor": "#14161f",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#14161f",
+    "scrollEnabled": true
+  }
+}

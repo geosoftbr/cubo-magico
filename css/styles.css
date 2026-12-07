@@ -467,3 +467,7 @@ kbd {
 .vactions .btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .keys { margin-top: 12px; }
 @media (hover: none) { .keys { display: none; } }
+
+/* Toque no celular: sem seleção de texto, menu de toque longo ou zoom com toque duplo */
+button, .grid, .pad, .stage, .palette { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.stage { touch-action: none; }
