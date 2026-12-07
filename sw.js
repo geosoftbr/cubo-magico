@@ -1,5 +1,5 @@
 /* Service worker: guarda os arquivos do app para funcionar offline. */
-const CACHE = 'cubo-magico-v3';
+const CACHE = 'cubo-magico-v4';
 const ASSETS = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'sounds/giro.wav',
 ];
 
 self.addEventListener('install', (e) => {

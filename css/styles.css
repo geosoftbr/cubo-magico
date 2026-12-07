@@ -102,6 +102,28 @@ p { line-height: 1.55; }
 .home h1 { font-size: 40px; letter-spacing: -0.5px; }
 .home p { color: var(--muted); margin: 8px 0 0; }
 .home .actions { width: 100%; display: grid; gap: 12px; max-width: 340px; }
+.home { position: relative; }
+.home-sound { position: absolute; top: 0; right: 0; }
+.sound-btn { font-size: 18px; }
+.sound-btn[aria-pressed="false"] { opacity: .6; }
+
+/* Contador de validade da versão iOS (só aparece no app) */
+.home p.ios-expiry {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; max-width: 340px; margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card);
+  font-size: 13px; text-align: left; line-height: 1.35;
+}
+.ios-expiry .days {
+  flex: none; min-width: 40px; height: 40px; padding: 0 6px;
+  display: grid; place-items: center;
+  border-radius: 10px; background: rgba(255,255,255,.08);
+  color: var(--text); font-size: 20px; font-weight: 700;
+}
+.ios-expiry.warn { border-color: #e0a23a; }
+.ios-expiry.warn .days { background: #e0a23a; color: #14161f; }
 
 /* ---------- Cubo 3D ---------- */
 .stage {

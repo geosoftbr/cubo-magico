@@ -172,6 +172,57 @@
   const CSS_TURN = { F: ['Z', 90], B: ['Z', -90], R: ['X', 90], L: ['X', -90], U: ['Y', -90], D: ['Y', 90] };
   const FACE_AXIS = { F: [2, 1], B: [2, -1], R: [0, 1], L: [0, -1], U: [1, 1], D: [1, -1] };
 
+  /* Som do giro: Web Audio (toca várias vezes seguidas sem cortar). */
+  const Sound = (() => {
+    const KEY = 'cubo-magico:som';
+    let on = true;
+    try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) { /* sem armazenamento */ }
+    let ctx = null;
+    let buf = null;
+    let loading = null;
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      if (!buf && !loading && location.protocol !== 'file:') {
+        loading = fetch('sounds/giro.wav')
+          .then((r) => r.arrayBuffer())
+          .then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej)))
+          .then((b) => { buf = b; })
+          .catch(() => { loading = null; });
+      }
+      return ctx;
+    }
+    // O navegador só libera o áudio depois de um toque ou tecla.
+    ['pointerdown', 'keydown'].forEach((ev) =>
+      window.addEventListener(ev, () => { if (on) ensure(); }, { capture: true, passive: true }));
+    function play(vol = 0.8) {
+      if (!on) return;
+      const c = ensure();
+      if (!c || !buf) return;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.94 + Math.random() * 0.12; // pequena variação, soa mais natural
+      const gain = c.createGain();
+      gain.gain.value = vol;
+      src.connect(gain);
+      gain.connect(c.destination);
+      src.start();
+    }
+    return {
+      play,
+      get on() { return on; },
+      set(v) {
+        on = !!v;
+        try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* sem armazenamento */ }
+        if (on) ensure();
+      },
+    };
+  })();
+
   function createAnimatedCube() {
     const tilt = document.createElement('div');
     tilt.className = 'cube-tilt cam';
@@ -224,6 +275,9 @@
           done && done();
         };
         busy = finish;
+        const vol = ms < 200 ? 0.45 : 0.8;
+        Sound.play(vol);
+        if (times === 2) setTimeout(() => Sound.play(vol), ms * 0.75);
         if (reduce) return finish();
         layer.style.transition = `transform ${times === 2 ? ms * 1.5 : ms}ms cubic-bezier(.4, 0, .2, 1)`;
         requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -235,5 +289,5 @@
     };
   }
 
-  window.Cube = { COLORS, COLOR_KEYS, FACES, stickerPos, emptyFaces, createCube3D, createAnimatedCube, validate, countColors };
+  window.Cube = { COLORS, COLOR_KEYS, FACES, stickerPos, emptyFaces, createCube3D, createAnimatedCube, validate, countColors, Sound };
 })();

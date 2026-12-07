@@ -89,7 +89,39 @@
   function topbar(title, backTo = '#/') {
     return h('div', { class: 'topbar' },
       h('button', { class: 'icon-btn', 'aria-label': 'Voltar', onclick: () => go(backTo) }, '←'),
-      h('h2', {}, title));
+      h('h2', {}, title),
+      soundButton());
+  }
+
+  // Liga/desliga o som do giro (fica salvo no aparelho).
+  function soundButton() {
+    const btn = h('button', { class: 'icon-btn sound-btn', onclick: () => { Cube.Sound.set(!Cube.Sound.on); paint(); } });
+    function paint() {
+      btn.textContent = Cube.Sound.on ? '🔊' : '🔇';
+      btn.setAttribute('aria-label', Cube.Sound.on ? 'Desligar o som' : 'Ligar o som');
+      btn.setAttribute('aria-pressed', String(Cube.Sound.on));
+    }
+    paint();
+    return btn;
+  }
+
+  // Só no app iOS: quantos dias faltam para o perfil do Xcode expirar.
+  function iosExpiry() {
+    const info = window.CUBO_IOS;
+    if (!info || !info.expiraEm) return null;
+    const end = new Date(info.expiraEm);
+    if (isNaN(end)) return null;
+    const dayMs = 24 * 60 * 60 * 1000;
+    const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((startOfDay(end) - startOfDay(new Date())) / dayMs);
+    const when = end.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' +
+      end.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    let text;
+    if (end <= new Date()) text = 'A versão iOS expirou. Gere uma nova no Xcode.';
+    else if (days <= 0) text = `A versão iOS expira hoje, ${when.split(' às ')[1]}. Gere uma nova no Xcode.`;
+    else if (days === 1) text = `Falta 1 dia para a versão iOS expirar (${when}).`;
+    else text = `Faltam ${days} dias para a versão iOS expirar (${when}).`;
+    return h('p', { class: 'ios-expiry' + (days <= 1 ? ' warn' : '') }, h('span', { class: 'days' }, String(Math.max(0, days))), h('span', {}, text));
   }
 
   /* ---------- Telas ---------- */
@@ -116,10 +148,13 @@
       vstate && !vstate.solved && vstate.history.length ? 'Continuar o cubo virtual' : 'Resolva o cubo sem um Cubo'));
     actions.append(h('button', { class: 'btn ghost block', onclick: () => go('#/regras') }, 'Conhecer as regras do cubo mágico'));
 
+    const expiry = iosExpiry();
     app.replaceChildren(h('div', { class: 'home fade-in' },
+      h('div', { class: 'home-sound' }, soundButton()),
       h('div', { class: 'stage' }, cube.el),
       h('div', {}, h('h1', {}, 'Cubo Mágico'), h('p', {}, 'Mostre o seu cubo, lado a lado, e aprenda como ele funciona.')),
-      actions));
+      actions,
+      expiry || ''));
 
     // giro lento e contínuo na tela inicial
     let y = 0;

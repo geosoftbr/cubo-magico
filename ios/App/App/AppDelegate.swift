@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import WebKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -46,4 +47,31 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+/// Tela principal do app. Antes de carregar a página, conta à parte web
+/// quando o perfil de instalação (gerado pelo Xcode) expira.
+class MainViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard let expira = Self.dataDeExpiracao() else { return }
+        let iso = ISO8601DateFormatter().string(from: expira)
+        let js = "window.CUBO_IOS = { expiraEm: '\(iso)' };"
+        let script = WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        webView?.configuration.userContentController.addUserScript(script)
+    }
+
+    /// Lê a ExpirationDate do embedded.mobileprovision (não existe no simulador).
+    static func dataDeExpiracao() -> Date? {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let dados = try? Data(contentsOf: url),
+              let texto = String(data: dados, encoding: .isoLatin1),
+              let inicio = texto.range(of: "<?xml"),
+              let fim = texto.range(of: "</plist>") else { return nil }
+        let plist = String(texto[inicio.lowerBound..<fim.upperBound])
+        guard let xml = plist.data(using: .isoLatin1),
+              let dic = try? PropertyListSerialization.propertyList(from: xml, format: nil) as? [String: Any]
+        else { return nil }
+        return dic["ExpirationDate"] as? Date
+    }
 }
