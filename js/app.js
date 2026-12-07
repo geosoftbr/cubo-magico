@@ -4,6 +4,41 @@
   const STORAGE_KEY = 'cubo-magico:jogo';
   const app = document.getElementById('app');
 
+  /* ---------- Novidades ---------- */
+  // Ao lançar uma versão, acrescente um item no topo da lista: o indicador aparece de novo na tela inicial.
+  const NEWS = [
+    {
+      version: '1.2.0', date: '07/12/2026',
+      items: [
+        'O cubo agora faz som ao girar. Use o botão 🔊 para ligar ou desligar.',
+        'No app para iPhone, a tela inicial mostra quantos dias faltam para a versão expirar.',
+        'Esta tela de novidades, para você saber o que mudou.',
+      ],
+    },
+    {
+      version: '1.1.0', date: '06/12/2026',
+      items: [
+        'Resolva o cubo sem um Cubo: jogue com um cubo virtual embaralhado, com dicas se precisar.',
+        'Versão para iPhone.',
+      ],
+    },
+    {
+      version: '1.0.0', date: '02/12/2026',
+      items: [
+        'Registre as cores do seu cubo, lado a lado.',
+        'Ajuda passo a passo para resolver o cubo, com animação de cada movimento.',
+        'Regras do cubo mágico.',
+      ],
+    },
+  ];
+  const NEWS_KEY = 'cubo-magico:novidades-vistas';
+  function hasUnseenNews() {
+    try { return localStorage.getItem(NEWS_KEY) !== NEWS[0].version; } catch (e) { return false; }
+  }
+  function markNewsSeen() {
+    try { localStorage.setItem(NEWS_KEY, NEWS[0].version); } catch (e) { /* sem armazenamento */ }
+  }
+
   /* ---------- Passos do registro ---------- */
   const STEPS = [
     {
@@ -150,7 +185,13 @@
 
     const expiry = iosExpiry();
     app.replaceChildren(h('div', { class: 'home fade-in' },
-      h('div', { class: 'home-sound' }, soundButton()),
+      h('div', { class: 'home-top' },
+        h('button', {
+          class: 'news-btn' + (hasUnseenNews() ? ' unseen' : ''),
+          'aria-label': hasUnseenNews() ? 'Novidades (há novidades que você ainda não viu)' : 'Novidades',
+          onclick: () => go('#/novidades'),
+        }, '✨ Novidades', h('span', { class: 'dot', 'aria-hidden': 'true' })),
+        soundButton()),
       h('div', { class: 'stage' }, cube.el),
       h('div', {}, h('h1', {}, 'Cubo Mágico'), h('p', {}, 'Mostre o seu cubo, lado a lado, e aprenda como ele funciona.')),
       actions,
@@ -162,6 +203,18 @@
     const spin = () => { y += 90; cube.rotate({ x: y % 360 === 180 ? -20 : 0, y }); };
     setTimeout(spin, 50);
     const timer = setInterval(() => { if (!document.body.contains(cube.el)) return clearInterval(timer); spin(); }, 3000);
+  }
+
+  function renderNews() {
+    const wasUnseen = hasUnseenNews();
+    markNewsSeen();
+    app.replaceChildren(h('div', { class: 'rules news fade-in' },
+      topbar('Novidades'),
+      ...NEWS.map((n, i) => h('section', {},
+        h('h3', {}, `Versão ${n.version}`,
+          i === 0 && wasUnseen ? h('span', { class: 'tag-new' }, 'Novo') : null,
+          h('small', {}, n.date)),
+        h('ul', {}, ...n.items.map((t) => h('li', {}, t)))))));
   }
 
   function renderRules() {
@@ -914,6 +967,7 @@
   function route() {
     const r = location.hash.replace(/^#\/?/, '');
     if (r === 'regras') renderRules();
+    else if (r === 'novidades') renderNews();
     else if (r === 'solucao') renderGuide();
     else if (r === 'virtual') renderVirtual();
     else if (r === 'jogo') renderGame();

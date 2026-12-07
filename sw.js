@@ -1,5 +1,5 @@
 /* Service worker: guarda os arquivos do app para funcionar offline. */
-const CACHE = 'cubo-magico-v4';
+const CACHE = 'cubo-magico-v5';
 const ASSETS = [
   './',
   'index.html',
